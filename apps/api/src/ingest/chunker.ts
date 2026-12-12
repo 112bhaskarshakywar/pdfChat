@@ -11,8 +11,8 @@ export interface ChunkOptions {
   overlap: number;
 }
 
-export const DEFAULT_CHUNK_OPTIONS: ChunkOptions = { target: 900, max: 1500, min: 200, overlap: 150 };
-
+// export const DEFAULT_CHU/NK_OPTIONS: ChunkOptions = { target: 900, max: 1500, min: 200, overlap: 150 };
+export const DEFAULT_CHUNK_OPTIONS: ChunkOptions = { target: 600, max: 1000, min: 150, overlap: 100 };
 type Para = { text: string; page: number | null };
 
 /** Split an oversized paragraph on sentence boundaries, falling back to word boundaries. */
