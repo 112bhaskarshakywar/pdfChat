@@ -101,22 +101,48 @@ export async function generateAnswer(args: {
   if (!config.ANTHROPIC_API_KEY) throw new AnswerServiceError("Answer generation is not configured (missing ANTHROPIC_API_KEY).");
   client ??= new Anthropic({ apiKey: config.ANTHROPIC_API_KEY, maxRetries: 2, timeout: 60_000 });
 
-  let response: Anthropic.Message;
-  try {
-    response = await client.messages.create({
-      model: config.ANTHROPIC_MODEL,
-      max_tokens: 2000,
-      system: SYSTEM_PROMPT,
-      tools: [tool],
-      tool_choice: { type: "tool", name: "submit_answer" },
-      messages: [{ role: "user", content: buildUserPrompt(args) }],
-    });
-  } catch (err) {
-    logger.error({ err: (err as Error).message }, "anthropic request failed");
-    throw new AnswerServiceError("The answer service is temporarily unavailable. Please try again.");
-  }
+  // let response: Anthropic.Message;
+  // try {
+  //   response = await client.messages.create({
+  //     model: config.ANTHROPIC_MODEL,
+  //     max_tokens: 2000,
+  //     system: SYSTEM_PROMPT,
+  //     tools: [tool],
+  //     tool_choice: { type: "tool", name: "submit_answer" },
+  //     messages: [{ role: "user", content: buildUserPrompt(args) }],
+  //   });
+  // } catch (err) {
+  //   logger.error({ err: (err as Error).message }, "anthropic request failed");
+  //   throw new AnswerServiceError("The answer service is temporarily unavailable. Please try again.");
+  // }
 
-  const block = response.content.find((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
+  // const block = response.content.find((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
+  // const parsed = answerSchema.safeParse(block?.input);
+  const messages: Anthropic.MessageParam[] = [{ role: "user", content: buildUserPrompt(args) }];
+  const call = async (): Promise<Anthropic.ToolUseBlock | undefined> => {
+    let response: Anthropic.Message;
+    try {
+      response = await client!.messages.create({
+        model: config.ANTHROPIC_MODEL,
+        max_tokens: 2000,
+        system: SYSTEM_PROMPT,
+        tools: [tool],
+        tool_choice: { type: "auto" },
+        messages,
+      });
+    } catch (err) {
+      logger.error({ err: (err as Error).message }, "anthropic request failed");
+      throw new AnswerServiceError("The answer service is temporarily unavailable. Please try again.");
+    }
+    const found = response.content.find((b): b is Anthropic.ToolUseBlock => b.type === "tool_use");
+    if (!found) {
+      messages.push({ role: "assistant", content: response.content });
+      messages.push({ role: "user", content: "Respond now by calling the submit_answer tool exactly once." });
+    }
+    return found;
+  };
+
+  const block = (await call()) ?? (await call());
   const parsed = answerSchema.safeParse(block?.input);
   if (!parsed.success) {
     logger.warn("model returned malformed answer payload");

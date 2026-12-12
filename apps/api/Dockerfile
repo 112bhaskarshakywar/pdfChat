@@ -15,6 +15,7 @@ COPY apps/api/package.json apps/api/
 COPY apps/web/package.json apps/web/
 RUN npm ci -w apps/api --omit=dev && npm cache clean --force
 COPY --from=build /app/apps/api/dist apps/api/dist
+RUN mkdir -p /models && chown -R node:node /models
 USER node
 WORKDIR /app/apps/api
 EXPOSE 4000

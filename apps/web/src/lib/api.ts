@@ -12,9 +12,18 @@ export async function api<T = unknown>(path: string, init: RequestInit & { json?
     headers: { ...(json !== undefined ? { "content-type": "application/json" } : {}), ...headers },
     body: json !== undefined ? JSON.stringify(json) : rest.body,
   });
+  // const text = await res.text();
+  // const data = text ? JSON.parse(text) : null;
+  // if (!res.ok) throw new ApiError(res.status, data?.error ?? `Request failed (${res.status})`);
   const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
-  if (!res.ok) throw new ApiError(res.status, data?.error ?? `Request failed (${res.status})`);
+  let data: any = null;
+  try { data = text ? JSON.parse(text) : null; } catch { /* proxy ka non-JSON error page */ }
+  if (!res.ok) {
+    throw new ApiError(
+      res.status,
+      data?.error ?? (res.status >= 500 ? "Server is busy or restarting. Please try again in a moment." : `Request failed (${res.status})`),
+    );
+  }
   return data as T;
 }
 
